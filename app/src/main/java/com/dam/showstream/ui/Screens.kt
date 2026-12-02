@@ -1,5 +1,6 @@
 package com.dam.showstream.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.util.Patterns
@@ -15,72 +16,55 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.Color
-import com.dam.showstream.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.text.HtmlCompat
 import coil3.compose.AsyncImage
+import com.dam.showstream.R
 import com.dam.showstream.domain.Show
 import kotlinx.coroutines.launch
 
+// TAREA 1: Splash y login.
 @Composable
 fun SplashScreen() {
-
-    // Superficie con los colores del tema
+    // Superficie con los colores del tema.
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-
-        // Contenedor centrado en la pantalla
+        // Contenedor centrado en la pantalla.
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
             contentAlignment = Alignment.Center
         ) {
-
-            // Elementos organizados verticalmente
             Column(
-                horizontalAlignment =
-                    Alignment.CenterHorizontally,
-
-                verticalArrangement =
-                    Arrangement.spacedBy(12.dp)
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-
-                // Logo definido como recurso XML
+                // Logo definido como recurso XML.
                 Image(
-                    painter = painterResource(
-                        id = R.drawable.showstream_logo
-                    ),
+                    painter = painterResource(id = R.drawable.showstream_logo),
                     contentDescription = null,
                     modifier = Modifier.size(112.dp)
                 )
-
-                // Nombre de la aplicación
                 Text(
                     text = "ShowStream",
-                    style =
-                        MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
-
-                // Subtítulo
                 Text(
                     text = "Descubre tu próxima serie",
-                    style =
-                        MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
@@ -127,6 +111,7 @@ fun LoginScreen(state: LoginUiState, onLogin: (String, String) -> Unit) {
     }
 }
 
+// TAREA 2: Catálogo, estados y acciones.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogScreen(
@@ -141,27 +126,20 @@ fun CatalogScreen(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primary, titleContentColor = Color.White),
             actions = {
                 TextButton(onClick = onRefresh, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Actualizar") }
-                TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Cerrar Sesion") }
+                TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Cerrar sesión") }
             }
         )
     }) { inset ->
         Column(Modifier.fillMaxSize().padding(inset)) {
             // Si falla la API, pero tenemos series en Room,
-// conservamos el catálogo e informamos al usuario.
-            if (
-                !state.loading &&
-                state.error != null &&
-                state.shows.isNotEmpty()
-            ) {
-
+            // conservamos el catálogo e informamos al usuario.
+            if (!state.loading && state.error != null && state.shows.isNotEmpty()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
-
                     Text(
-                        text = "No se pudo actualizar. " +
-                                "Mostrando datos guardados.",
+                        text = "No se pudo actualizar. " + "Mostrando datos guardados.",
                         modifier = Modifier.padding(12.dp),
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -223,66 +201,158 @@ fun ErrorView(message: String, onRetry: () -> Unit) {
     }
 }
 
+// TAREA 3: Detalle y apertura del sitio oficial.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(state: DetailUiState, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val show = state.show
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("Detalle de serie") },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primary, titleContentColor = Color.White),
-            navigationIcon = {
-            TextButton(onClick = onBack, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Volver") }
-        })
-    }) { inset ->
-        if (state.loading) {
-            Box(Modifier.fillMaxSize().padding(inset), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else if (show == null) {
-            Box(Modifier.fillMaxSize().padding(inset), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Serie no encontrada")
-                    Button(onClick = onBack) { Text("Regresar al catálogo") }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // Conservamos únicamente una URI web con servidor no vacío.
+    val officialUri = show?.officialSite
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { Uri.parse(it) }
+        ?.takeIf {
+            (it.scheme.equals("https", ignoreCase = true) ||
+                    it.scheme.equals("http", ignoreCase = true)) && !it.host.isNullOrBlank()
+        }
+        ?.normalizeScheme()
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Detalle de serie") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = Color.White
+                ),
+                navigationIcon = {
+                    TextButton(onClick = onBack, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
+                        Text("Volver")
+                    }
+                }
+            )
+        },
+        // Botón fijo inferior: solo existe si hay URL oficial utilizable.
+        bottomBar = {
+            if (!state.loading && officialUri != null) {
+                Surface(tonalElevation = 3.dp) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                try {
+                                    // Intent implícito: delegamos la apertura al sistema.
+                                    val intent = Intent(Intent.ACTION_VIEW, officialUri).apply {
+                                        addCategory(Intent.CATEGORY_BROWSABLE)
+                                    }
+                                    ctx.startActivity(intent)
+                                } catch (e: ActivityNotFoundException) {
+                                    scope.launch {
+                                        snackbar.showSnackbar("No hay una aplicación disponible para abrir el enlace")
+                                    }
+                                }
+                            }
+                        ) { Text("Más info (sitio oficial)") }
+                    }
                 }
             }
-        } else {
-            Column(Modifier.fillMaxSize().padding(inset).verticalScroll(rememberScrollState()).padding(16.dp)) {
-                val source = show.imageOriginal ?: show.imageMedium
-                if (source != null) AsyncImage(
-                    model = source,
-                    contentDescription = "Póster de la serie ${show.name}",
-                    placeholder = painterResource(R.drawable.poster_placeholder),
-                    error = painterResource(R.drawable.poster_placeholder),
-                    modifier = Modifier.fillMaxWidth().height(220.dp)
-                ) else Image(painter = painterResource(R.drawable.poster_placeholder), contentDescription = "Imagen genérica de la serie ${show.name}", modifier = Modifier.fillMaxWidth().height(150.dp))
-                Spacer(Modifier.height(12.dp))
-                Text(show.name, style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(8.dp))
-                ShowField("Géneros", show.genres.joinToString(", ").takeIf { it.isNotBlank() })
-                ShowField("Estreno", show.premiered)
-                ShowField("Estado", show.status)
-                ShowField("Idioma", show.language)
-                ShowField("Valoración", show.average?.let { "$it / 10" })
-                ShowField("Cadena", show.networkName)
-                ShowField("Duración", show.runtime?.let { "$it minutos" })
-                Spacer(Modifier.height(12.dp))
-                Text("Sinopsis", style = MaterialTheme.typography.titleMedium)
-                val summaryText = show.summary?.let { HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim() }
-                Text(summaryText?.ifBlank { "Sinopsis no disponible" } ?: "Sinopsis no disponible")
-                val official = show.officialSite?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                if (official != null) {
-                    Spacer(Modifier.height(18.dp))
-                    Button(onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(official))
-                        if (intent.resolveActivity(ctx.packageManager) != null) ctx.startActivity(intent)
-                    }) { Text("Más info (sitio oficial)") }
+        }
+    ) { inset ->
+        when {
+            // ESTADO 1: Cargando.
+            state.loading -> {
+                Box(Modifier.fillMaxSize().padding(inset), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            // ESTADO 2: Serie no encontrada.
+            show == null -> {
+                Box(Modifier.fillMaxSize().padding(inset).padding(16.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Serie no encontrada")
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = onBack) { Text("Regresar al catálogo") }
+                    }
+                }
+            }
+            // ESTADO 3: Detalle con datos.
+            else -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(inset)
+                        .verticalScroll(rememberScrollState()).padding(16.dp)
+                ) {
+                    // Priorizamos la imagen original y descartamos cadenas vacías.
+                    val source = show.imageOriginal?.takeIf { it.isNotBlank() }
+                        ?: show.imageMedium?.takeIf { it.isNotBlank() }
+                    if (source != null) {
+                        AsyncImage(
+                            model = source,
+                            contentDescription = "Póster de la serie ${show.name}",
+                            placeholder = painterResource(R.drawable.poster_placeholder),
+                            error = painterResource(R.drawable.poster_placeholder),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().height(220.dp)
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(R.drawable.poster_placeholder),
+                            contentDescription = "Imagen genérica de ${show.name}",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().height(220.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = show.name,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    // Siete datos informativos obtenidos de Room.
+                    ShowField("Géneros", show.genres.joinToString(", "))
+                    ShowField("Estreno", show.premiered)
+                    ShowField("Estado", show.status)
+                    ShowField("Idioma", show.language)
+                    ShowField("Valoración", show.average?.let { "$it / 10" })
+                    ShowField("Cadena", show.networkName)
+                    ShowField("Duración", show.runtime?.let { "$it minutos" })
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    Text(
+                        text = "Sinopsis",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    // Convertimos el HTML a texto legible.
+                    val summaryText = show.summary?.let {
+                        HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+                    }
+                    Text(
+                        text = summaryText?.ifBlank { "Sinopsis no disponible" } ?: "Sinopsis no disponible",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
     }
 }
 
+// Componente reutilizable para los datos de la serie.
 @Composable
 private fun ShowField(name: String, value: String?) {
-    Text("$name: ${value?.takeIf { it.isNotBlank() } ?: "No disponible"}")
+    Text(
+        text = "$name: ${value?.takeIf { it.isNotBlank() } ?: "No disponible"}",
+        style = MaterialTheme.typography.bodyLarge
+    )
     Spacer(Modifier.height(5.dp))
 }
