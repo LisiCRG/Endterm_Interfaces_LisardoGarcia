@@ -33,11 +33,56 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("▶", style = MaterialTheme.typography.displayLarge)
-            Text("ShowStream", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Text("Descubre tu próxima serie")
+
+    // Superficie con los colores del tema
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
+
+        // Contenedor centrado en la pantalla
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            contentAlignment = Alignment.Center
+        ) {
+
+            // Elementos organizados verticalmente
+            Column(
+                horizontalAlignment =
+                    Alignment.CenterHorizontally,
+
+                verticalArrangement =
+                    Arrangement.spacedBy(12.dp)
+            ) {
+
+                // Logo definido como recurso XML
+                Image(
+                    painter = painterResource(
+                        id = R.drawable.showstream_logo
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.size(112.dp)
+                )
+
+                // Nombre de la aplicación
+                Text(
+                    text = "ShowStream",
+                    style =
+                        MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                // Subtítulo
+                Text(
+                    text = "Descubre tu próxima serie",
+                    style =
+                        MaterialTheme.typography.bodyMedium
+                )
+            }
         }
     }
 }

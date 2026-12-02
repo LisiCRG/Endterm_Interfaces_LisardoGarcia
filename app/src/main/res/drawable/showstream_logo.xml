@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- Fondo azul con esquinas redondeadas -->
+    <path
+        android:fillColor="#245795"
+        android:pathData="M20,8 H76 Q88,8 88,20
+                          V76 Q88,88 76,88
+                          H20 Q8,88 8,76
+                          V20 Q8,8 20,8 Z" />
+
+    <!-- Símbolo blanco de reproducción -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M39,28 L39,68 L69,48 Z" />
+
+</vector>
