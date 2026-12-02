@@ -62,8 +62,8 @@ class CatalogViewModel(private val repo: ShowsRepository) : ViewModel() {
     }
 }
 
-data class DetailUiState(val loading: Boolean = true, val show: Show? = null)
-class DetailViewModel(private val repo: ShowsRepository, private val id: Int) : ViewModel() {
+data class DetailUiState(val loading: Boolean = true, val show: Show? = null) /** La pantalla se construye en función del estado.*/
+class DetailViewModel(private val repo: ShowsRepository, private val id: Int) : ViewModel() { /** Este es mi núcleo */
     private val _state = MutableStateFlow(DetailUiState())
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
     init { viewModelScope.launch { repo.observeShow(id).collect { _state.value = DetailUiState(loading = false, show = it) } } }
