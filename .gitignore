@@ -1,0 +1,33 @@
+# Herramientas auxiliares de estudio
+/scripts/
+/README_EMPEZAR.md
+
+# Configuracion local y credenciales
+local.properties
+keystore.properties
+secrets.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+
+# Archivos generados por Android Studio
+.gradle/
+.idea/
+.kotlin/
+*.iml
+
+# Archivos generados durante la compilacion
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Aplicaciones compiladas
+*.apk
+*.aab
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
