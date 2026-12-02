@@ -141,11 +141,32 @@ fun CatalogScreen(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primary, titleContentColor = Color.White),
             actions = {
                 TextButton(onClick = onRefresh, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Actualizar") }
-                TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Salir") }
+                TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Cerrar Sesion") }
             }
         )
     }) { inset ->
         Column(Modifier.fillMaxSize().padding(inset)) {
+            // Si falla la API, pero tenemos series en Room,
+// conservamos el catálogo e informamos al usuario.
+            if (
+                !state.loading &&
+                state.error != null &&
+                state.shows.isNotEmpty()
+            ) {
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+
+                    Text(
+                        text = "No se pudo actualizar. " +
+                                "Mostrando datos guardados.",
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
             if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             when {
                 state.loading && state.shows.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
